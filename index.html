@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>拼豆图纸生成器</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'ZCOOL KuaiLe', -apple-system, BlinkMacSystemFont, sans-serif;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #ffeef8 0%, #e8f4fd 50%, #fff0e8 100%);
+    background-attachment: fixed;
+  }
+
+  .app {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 32px;
+    background: linear-gradient(90deg, #ff6b9d, #c44dff, #6bbaff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 4px;
+    letter-spacing: 2px;
+  }
+
+  .subtitle {
+    text-align: center;
+    color: #b0a0c0;
+    font-size: 15px;
+    margin-bottom: 28px;
+  }
+
+  .subtitle span { display: inline-block; margin: 0 2px; }
+
+  .card {
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: blur(10px);
+    border-radius: 20px;
+    padding: 20px;
+    margin-bottom: 20px;
+    border: 2px solid rgba(255,180,220,0.3);
+    box-shadow: 0 4px 20px rgba(200,130,220,0.12);
+  }
+
+  .upload-zone {
+    border: 3px dashed #f0a0c8;
+    border-radius: 20px;
+    padding: 40px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .3s;
+    background: linear-gradient(135deg, rgba(255,220,240,0.3), rgba(220,230,255,0.3));
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: #e060a0;
+    background: linear-gradient(135deg, rgba(255,200,230,0.5), rgba(200,210,255,0.5));
+    transform: scale(1.01);
+  }
+  .upload-zone .icon { font-size: 48px; margin-bottom: 8px; }
+  .upload-zone p { color: #c080a0; font-size: 17px; }
+  .upload-zone .hint { font-size: 13px; color: #d0a0b8; margin-top: 6px; }
+  #fileInput { display: none; }
+
+  .controls {
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  }
+  .controls label {
+    font-size: 15px; color: #9b7bb8; white-space: nowrap;
+  }
+  .controls select, .controls input[type="number"] {
+    padding: 10px 14px;
+    border: 2px solid #e8c8f0;
+    border-radius: 12px;
+    font-size: 14px;
+    font-family: inherit;
+    background: #fff;
+    color: #666;
+    transition: border-color .2s;
+    outline: none;
+  }
+  .controls select:focus, .controls input:focus {
+    border-color: #d080e0;
+  }
+
+  .btn {
+    padding: 12px 28px;
+    border: none;
+    border-radius: 50px;
+    font-size: 15px;
+    cursor: pointer;
+    font-weight: 600;
+    font-family: inherit;
+    transition: all .25s;
+    letter-spacing: 1px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-primary {
+    background: linear-gradient(135deg, #ff7eb3, #b06aff);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #ff5ea0, #9a50f0);
+    box-shadow: 0 4px 16px rgba(180,100,255,0.35);
+  }
+  .btn-export {
+    background: linear-gradient(135deg, #56d9b4, #50b8ff);
+    color: #fff;
+  }
+  .btn-export:hover:not(:disabled) {
+    background: linear-gradient(135deg, #40c9a0, #40a0e8);
+    box-shadow: 0 4px 16px rgba(80,180,255,0.35);
+  }
+  .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+  .preview-area {
+    display: flex; gap: 20px; flex-wrap: wrap; justify-content: center;
+  }
+  .preview-box {
+    background: rgba(255,255,255,0.9);
+    border-radius: 20px;
+    padding: 16px;
+    border: 2px solid rgba(255,180,220,0.25);
+    box-shadow: 0 4px 20px rgba(200,130,220,0.1);
+    text-align: center;
+    flex: 1 1 280px;
+    max-width: 420px;
+    min-width: 260px;
+  }
+  .preview-box h3 {
+    font-size: 15px;
+    color: #b080c8;
+    margin-bottom: 12px;
+  }
+  .preview-box canvas {
+    border: 2px solid #f0ddf0;
+    border-radius: 8px;
+    image-rendering: pixelated;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .stats-title {
+    font-size: 16px; color: #b080c8; margin-bottom: 12px; text-align: center;
+  }
+  .stats-summary {
+    text-align: center; font-size: 18px; color: #9b7bb8; margin-bottom: 16px;
+  }
+  .stats-summary b { font-size: 24px; color: #e060a0; }
+  .color-grid {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+  }
+  .color-item {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(255,255,255,0.8); border-radius: 12px;
+    padding: 8px 12px; border: 1px solid #f0ddf0;
+    min-width: 120px;
+  }
+  .color-swatch {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 2px solid rgba(0,0,0,0.1); flex-shrink: 0;
+    box-shadow: inset 0 -2px 4px rgba(0,0,0,0.1);
+  }
+  .color-info { display: flex; flex-direction: column; }
+  .color-name { font-size: 13px; color: #666; }
+  .color-count { font-size: 12px; color: #b0a0b8; }
+
+  .mobile-hint {
+    text-align: center;
+    margin-top: 24px;
+    padding: 16px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 16px;
+    font-size: 13px;
+    color: #b0a0b8;
+    line-height: 1.8;
+  }
+  .mobile-hint strong { color: #c080d0; }
+
+  @media (max-width: 600px) {
+    .app { padding: 12px 10px 32px; }
+    h1 { font-size: 24px; }
+    .subtitle { font-size: 13px; margin-bottom: 20px; }
+    .upload-zone { padding: 28px 16px; }
+    .upload-zone .icon { font-size: 36px; }
+    .upload-zone p { font-size: 15px; }
+    .card { padding: 14px; border-radius: 16px; margin-bottom: 14px; }
+    .controls { gap: 10px; justify-content: center; }
+    .btn { padding: 10px 20px; font-size: 14px; width: 100%; }
+    .preview-box { flex: 1 1 100%; max-width: 100%; padding: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>拼豆图纸生成器</h1>
+  <p class="subtitle">
+    <span>上传</span> <span>→</span>
+    <span>卡通化</span> <span>→</span>
+    <span>像素化</span> <span>→</span>
+    <span>导出图纸</span>
+  </p>
+
+  <div class="card">
+    <div class="upload-zone" id="uploadZone">
+      <div class="icon">🫧</div>
+      <p>点击选择图片 或 拖拽到此处</p>
+      <p class="hint">支持 JPG / PNG / WEBP</p>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <label>像素尺寸</label>
+      <select id="pixelSizePreset">
+        <option value="32">32 × 32</option>
+        <option value="52" selected>52 × 52</option>
+        <option value="64">64 × 64</option>
+        <option value="custom">自定义</option>
+      </select>
+      <span id="customSizeWrap" style="display:none;">
+        <input type="number" id="customWidth" min="8" max="128" placeholder="宽" style="width:64px;">
+        <span style="color:#c0a0d0">×</span>
+        <input type="number" id="customHeight" min="8" max="128" placeholder="高" style="width:64px;">
+      </span>
+      <button class="btn btn-primary" id="generateBtn" disabled>✨ 生成图纸</button>
+      <button class="btn btn-export" id="exportBtn" disabled>📤 导出 PNG</button>
+    </div>
+  </div>
+
+  <div class="preview-area" id="previewArea">
+    <div class="preview-box">
+      <h3>原图</h3>
+      <canvas id="originalCanvas"></canvas>
+    </div>
+    <div class="preview-box">
+      <h3>拼豆图纸</h3>
+      <canvas id="resultCanvas"></canvas>
+    </div>
+  </div>
+
+  <div class="card" id="statsCard" style="display:none;">
+    <h3 class="stats-title">用豆统计</h3>
+    <div class="stats-summary" id="statsSummary"></div>
+    <div class="color-grid" id="colorGrid"></div>
+  </div>
+</div>
+
+<script>
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+const pixelSizePreset = document.getElementById('pixelSizePreset');
+const customSizeWrap = document.getElementById('customSizeWrap');
+const customWidth = document.getElementById('customWidth');
+const customHeight = document.getElementById('customHeight');
+const generateBtn = document.getElementById('generateBtn');
+const exportBtn = document.getElementById('exportBtn');
+const originalCanvas = document.getElementById('originalCanvas');
+const resultCanvas = document.getElementById('resultCanvas');
+const ctxOrig = originalCanvas.getContext('2d');
+const ctxResult = resultCanvas.getContext('2d');
+
+let uploadedImage = null;
+
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files.length) handleFile(fileInput.files[0]); });
+
+function handleFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      uploadedImage = img;
+      const maxPreview = 400;
+      const scale = Math.min(1, maxPreview / Math.max(img.width, img.height));
+      originalCanvas.width = Math.round(img.width * scale);
+      originalCanvas.height = Math.round(img.height * scale);
+      ctxOrig.drawImage(img, 0, 0, originalCanvas.width, originalCanvas.height);
+      generateBtn.disabled = false;
+      exportBtn.disabled = true;
+      uploadZone.querySelector('p').textContent = '已加载图片，点击可更换';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+pixelSizePreset.addEventListener('change', () => {
+  customSizeWrap.style.display = pixelSizePreset.value === 'custom' ? 'inline' : 'none';
+});
+
+generateBtn.addEventListener('click', generate);
+
+function generate() {
+  if (!uploadedImage) return;
+  const pw = getPixelWidth();
+  const ph = getPixelHeight();
+  if (pw < 8 || ph < 8) { alert('像素尺寸不能小于 8'); return; }
+  pixelateAndCartoon(pw, ph);
+  exportBtn.disabled = false;
+}
+
+function getPixelWidth() {
+  if (pixelSizePreset.value === 'custom') return parseInt(customWidth.value) || 52;
+  return parseInt(pixelSizePreset.value);
+}
+function getPixelHeight() {
+  if (pixelSizePreset.value === 'custom') return parseInt(customHeight.value) || 52;
+  return parseInt(pixelSizePreset.value);
+}
+
+function pixelateAndCartoon(pw, ph) {
+  const tmpCanvas = document.createElement('canvas');
+  tmpCanvas.width = uploadedImage.width;
+  tmpCanvas.height = uploadedImage.height;
+  const tmpCtx = tmpCanvas.getContext('2d');
+  tmpCtx.drawImage(uploadedImage, 0, 0);
+
+  const smallCanvas = document.createElement('canvas');
+  smallCanvas.width = pw;
+  smallCanvas.height = ph;
+  const smallCtx = smallCanvas.getContext('2d');
+  smallCtx.drawImage(tmpCanvas, 0, 0, pw, ph);
+
+  const imgData = smallCtx.getImageData(0, 0, pw, ph);
+  const data = imgData.data;
+
+  // 拼豆色板 - 参考主流拼豆品牌（如Hama、Artkal等）的标准色号
+  const beadPalette = [
+    { rgb:[255,255,255], code:'C01', name:'白色' },
+    { rgb:[250,235,215], code:'C02', name:'奶白' },
+    { rgb:[255,224,189], code:'C03', name:'肤色' },
+    { rgb:[244,164,96], code:'C04', name:'浅棕' },
+    { rgb:[210,105,30], code:'C05', name:'棕色' },
+    { rgb:[139,69,19],  code:'C06', name:'深棕' },
+    { rgb:[255,250,150], code:'C07', name:'浅黄' },
+    { rgb:[255,220,50], code:'C08', name:'黄色' },
+    { rgb:[255,165,0],  code:'C09', name:'橙色' },
+    { rgb:[255,80,0],   code:'C10', name:'深橙' },
+    { rgb:[255,0,0],    code:'C11', name:'大红' },
+    { rgb:[200,0,0],    code:'C12', name:'深红' },
+    { rgb:[139,0,0],    code:'C13', name:'酒红' },
+    { rgb:[255,105,180], code:'C14', name:'粉色' },
+    { rgb:[255,182,193], code:'C15', name:'浅粉' },
+    { rgb:[255,130,171], code:'C16', name:'桃粉' },
+    { rgb:[200,80,200], code:'C17', name:'浅紫' },
+    { rgb:[150,50,200], code:'C18', name:'紫色' },
+    { rgb:[100,0,160],  code:'C19', name:'深紫' },
+    { rgb:[0,0,0],      code:'C20', name:'黑色' },
+    { rgb:[80,80,80],   code:'C21', name:'深灰' },
+    { rgb:[160,160,160], code:'C22', name:'浅灰' },
+    { rgb:[200,200,200], code:'C23', name:'银灰' },
+    { rgb:[0,130,0],    code:'C24', name:'绿色' },
+    { rgb:[0,180,80],   code:'C25', name:'浅绿' },
+    { rgb:[144,238,144], code:'C26', name:'嫩绿' },
+    { rgb:[0,100,80],   code:'C27', name:'墨绿' },
+    { rgb:[0,128,128],  code:'C28', name:'青色' },
+    { rgb:[0,200,200],  code:'C29', name:'浅青' },
+    { rgb:[0,0,200],    code:'C30', name:'蓝色' },
+    { rgb:[65,105,225], code:'C31', name:'湖蓝' },
+    { rgb:[135,206,250], code:'C32', name:'浅蓝' },
+    { rgb:[0,0,128],    code:'C33', name:'深蓝' },
+    { rgb:[255,200,100], code:'C34', name:'杏色' },
+    { rgb:[180,140,100], code:'C35', name:'卡其' },
+    { rgb:[255,100,100], code:'C36', name:'珊瑚红' },
+  ];
+
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i+1], b = data[i+2];
+    let minDist = Infinity, bestIdx = 0;
+    for (let j = 0; j < beadPalette.length; j++) {
+      const c = beadPalette[j].rgb;
+      const d = (r-c[0])**2 + (g-c[1])**2 + (b-c[2])**2;
+      if (d < minDist) { minDist = d; bestIdx = j; }
+    }
+    data[i]   = beadPalette[bestIdx].rgb[0];
+    data[i+1] = beadPalette[bestIdx].rgb[1];
+    data[i+2] = beadPalette[bestIdx].rgb[2];
+  }
+  smallCtx.putImageData(imgData, 0, 0);
+
+  const maxDisplay = Math.min(window.innerWidth - 72, 500);
+  const cellSize = Math.max(4, Math.floor(maxDisplay / Math.max(pw, ph)));
+  const canvasW = pw * cellSize;
+  const canvasH = ph * cellSize;
+  resultCanvas.width = canvasW;
+  resultCanvas.height = canvasH;
+
+  for (let y = 0; y < ph; y++) {
+    for (let x = 0; x < pw; x++) {
+      const idx = (y * pw + x) * 4;
+      ctxResult.fillStyle = `rgb(${imgData.data[idx]},${imgData.data[idx+1]},${imgData.data[idx+2]})`;
+      ctxResult.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+      // 在每个格子中心画一个小圆点，模拟拼豆效果
+      const cx = x * cellSize + cellSize / 2;
+      const cy = y * cellSize + cellSize / 2;
+      const radius = cellSize * 0.35;
+      // 高光效果
+      ctxResult.fillStyle = 'rgba(255,255,255,0.25)';
+      ctxResult.beginPath();
+      ctxResult.arc(cx - radius * 0.2, cy - radius * 0.2, radius * 0.4, 0, Math.PI * 2);
+      ctxResult.fill();
+      // 中心孔
+      ctxResult.fillStyle = 'rgba(0,0,0,0.08)';
+      ctxResult.beginPath();
+      ctxResult.arc(cx, cy, radius * 0.18, 0, Math.PI * 2);
+      ctxResult.fill();
+    }
+  }
+
+  // 统计用豆数量
+  const colorCount = {};
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i+1], b = data[i+2];
+    const key = `${r},${g},${b}`;
+    colorCount[key] = (colorCount[key] || 0) + 1;
+  }
+
+  // 按数量排序
+  const sorted = Object.entries(colorCount)
+    .map(([key, count]) => {
+      const bead = beadPalette.find(b => b.rgb.join(',') === key);
+      return { ...bead, count };
+    })
+    .filter(b => b.code)
+    .sort((a, b) => b.count - a.count);
+
+  const totalBeads = pw * ph;
+  const statsCard = document.getElementById('statsCard');
+  const statsSummary = document.getElementById('statsSummary');
+  const colorGrid = document.getElementById('colorGrid');
+
+  statsCard.style.display = 'block';
+  statsSummary.innerHTML = `共计 <b>${totalBeads}</b> 颗拼豆，使用 <b>${sorted.length}</b> 种颜色`;
+
+  colorGrid.innerHTML = sorted.map(b => `
+    <div class="color-item">
+      <div class="color-swatch" style="background:rgb(${b.rgb.join(',')})"></div>
+      <div class="color-info">
+        <span class="color-name">${b.code} ${b.name}</span>
+        <span class="color-count">${b.count} 颗</span>
+      </div>
+    </div>
+  `).join('');
+
+  // 网格线
+  ctxResult.strokeStyle = 'rgba(0,0,0,0.1)';
+  ctxResult.lineWidth = 1;
+  for (let x = 0; x <= pw; x++) {
+    ctxResult.beginPath();
+    ctxResult.moveTo(x * cellSize + 0.5, 0);
+    ctxResult.lineTo(x * cellSize + 0.5, canvasH);
+    ctxResult.stroke();
+  }
+  for (let y = 0; y <= ph; y++) {
+    ctxResult.beginPath();
+    ctxResult.moveTo(0, y * cellSize + 0.5);
+    ctxResult.lineTo(canvasW, y * cellSize + 0.5);
+    ctxResult.stroke();
+  }
+}
+
+exportBtn.addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.download = '拼豆图纸.png';
+  link.href = resultCanvas.toDataURL('image/png');
+  link.click();
+});
+</script>
+</body>
+</html>
